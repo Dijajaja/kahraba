@@ -1,10 +1,10 @@
 """État des quartiers à partir des signalements (règles R1 à R4 et R6)."""
 import random
-import timeit
 from collections import Counter, deque
 from datetime import datetime, timedelta
 
 from modeles import Signalement
+from outils import chronometrer
 
 FENETRE = timedelta(minutes=15)
 PERIME = timedelta(hours=3)
@@ -135,8 +135,9 @@ def simuler(n, graine=1):
 
 
 if __name__ == "__main__":
+    mesurer = chronometrer(analyser)
     for n in (1000, 5000, 10000):
         donnees = simuler(n)
         for nom, classe in (("naïve", FenetreNaive), ("file", FenetreFile)):
-            duree = timeit.timeit(lambda: analyser(donnees, fenetre=classe()), number=1)
+            _, duree = mesurer(donnees, fenetre=classe())
             print(f"{n:6d} signalements, version {nom:5s} : {duree:.3f} s")
