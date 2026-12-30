@@ -15,6 +15,8 @@ SEUIL_COUPE, SEUIL_REVENU = 3, 2
 class FenetreNaive:
     """Garde tout et relit tout à chaque fois : environ n² au total."""
 
+    seuil_coupe = SEUIL_COUPE
+
     def __init__(self):
         self.historique = []
 
@@ -28,9 +30,14 @@ class FenetreNaive:
                 dernier_etat[s.utilisateur] = s.etat
         return Counter(dernier_etat.values())
 
+    def confirmer(self, quartier, etat):
+        pass
+
 
 class FenetreFile:
     """Une file par quartier et des compteurs à jour : environ n au total."""
+
+    seuil_coupe = SEUIL_COUPE
 
     def __init__(self):
         self.files = {}    # quartier -> file des signalements récents
@@ -54,10 +61,17 @@ class FenetreFile:
             if voix.get(ancien.utilisateur) is ancien:
                 del voix[ancien.utilisateur]
                 self.comptes[quartier][ancien.etat] -= 1
+                self.expirer(ancien)
         return self.comptes[quartier]
 
+    def expirer(self, s):
+        """Point d'extension pour les classes filles."""
 
-def analyser(signalements, maintenant=None, fenetre=None):
+    def confirmer(self, quartier, etat):
+        """Appelée quand un changement d'état est décidé."""
+
+
+def analyser(signalements, maintenant=None, fenetre=None, declenchements=None):
     """Retourne (états des quartiers, coupures terminées)."""
     fenetre = FenetreFile() if fenetre is None else fenetre
     etats, debuts, derniers, envois, coupures = {}, {}, {}, {}, []
@@ -75,12 +89,16 @@ def analyser(signalements, maintenant=None, fenetre=None):
         comptes = fenetre.compter(q, s.date)
 
         if etats.get(q) != "coupé":
-            if comptes["coupé"] >= SEUIL_COUPE:  # R1
+            if comptes["coupé"] >= fenetre.seuil_coupe:  # R1 ou R5
                 etats[q], debuts[q] = "coupé", s.date
+                fenetre.confirmer(q, "coupé")
+                if declenchements is not None:
+                    declenchements.append(s.date)
             elif s.etat == "revenu":
                 etats[q] = "alimenté"
         elif comptes["revenu"] >= SEUIL_REVENU:  # R2
             etats[q] = "alimenté"
+            fenetre.confirmer(q, "revenu")
             coupures.append((q, debuts[q], s.date - debuts[q]))
 
     if maintenant is None:
